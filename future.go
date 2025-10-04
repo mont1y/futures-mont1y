@@ -49,8 +49,39 @@ func (f *Future) CloseFuture() {
 // Wait waits for the first n futures to return or for the timeout to expire,
 // whichever happens first.
 func Wait(futures []*Future, n int, timeout time.Duration, filter func(interface{}) bool) ([]interface{}, int) {
-	// TODO: Your code here
-	return nil, 0
+
+	// a list of results after filtering
+	results := make([]interface{}, 0, n)
+	// keeps track of the number of filtered out futures
+	filteredOut := 0
+	// a channel to get answers from futures
+	completions := make(chan interface{}, len(futures))
+
+	// try to get results from each future concurrently
+	for _, fut := range futures {
+		go func(f *Future) {
+			completions <- f.GetResult()
+		}(fut)
+	}
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	for completed := 0; completed < n; {
+		select {
+		case value := <-completions:
+			completed++
+			if filter == nil || filter(value) {
+				results = append(results, value)
+			} else {
+				filteredOut++
+			}
+		case <-timer.C:
+			return results, filteredOut
+		}
+	}
+
+	return results, filteredOut
 }
 
 // User Defined Function Logic
