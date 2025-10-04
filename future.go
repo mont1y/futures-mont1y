@@ -72,9 +72,10 @@ func Wait(futures []*Future, n int, timeout time.Duration, filter func(interface
 	for completed := 0; completed < n; {
 		select {
 		case value := <-completions:
-			completed++
+
 			if filter == nil || filter(value) {
 				results = append(results, value)
+				completed++
 			} else {
 				filteredOut++
 			}
@@ -117,6 +118,15 @@ func GetWeatherData(client *rpc.Client, id int) *Future {
 // heatWaveWarning is the filter function for the received weatherData.
 // Should be used to keep only temperatures > 41 degrees Celsius.
 func heatWaveWarning(res interface{}) bool {
-	// TODO: Your code here
-	return false
+	data, ok := res.(WeatherDataResult)
+	if !ok {
+		return false
+	}
+
+	temp, ok := data.Value.(float64)
+	if !ok {
+		return false
+	}
+
+	return data.Err == nil && temp > 41
 }
