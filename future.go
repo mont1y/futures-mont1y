@@ -3,7 +3,9 @@
 package future
 
 import (
+	"math"
 	"net/rpc"
+	"strconv"
 	"time"
 )
 
@@ -88,8 +90,28 @@ func Wait(futures []*Future, n int, timeout time.Duration, filter func(interface
 
 // GetWeatherData implementation which immediately returns a Future.
 func GetWeatherData(client *rpc.Client, id int) *Future {
-	// TODO: Your code here
-	return nil
+	f := NewFuture()
+
+	go func() {
+		req := TemperatureRequest{StationID: strconv.Itoa(id)}
+		var resp TemperatureResponse
+
+		result := WeatherDataResult{
+			Value: math.NaN(),
+			Err:   nil,
+		}
+
+		if err := client.Call("WeatherService.GetTemperature", req, &resp); err != nil {
+			result.Err = err
+			f.CompleteFuture(result)
+			return
+		}
+
+		result.Value = resp.Temperature
+		f.CompleteFuture(result)
+	}()
+
+	return f
 }
 
 // heatWaveWarning is the filter function for the received weatherData.
