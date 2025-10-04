@@ -69,14 +69,34 @@ func Wait(futures []*Future, n int, timeout time.Duration, filter func(interface
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 
-	for completed := 0; completed < n; {
+	total := len(futures)
+	// number of futures that gave us a response
+	seen := 0
+	// number of futures that passed the filter
+	acc := 0
+
+	// Gather until 1. have n accepted values AND 2. already processed every future
+	for acc < n && seen < total {
 		select {
 		case value := <-completions:
-
+			seen++
 			if filter == nil || filter(value) {
 				results = append(results, value)
-				completed++
+				acc++
 			} else {
+				filteredOut++
+			}
+		case <-timer.C:
+			return results, filteredOut
+		}
+	}
+
+	// if we collected n, but there are still futures waiting to be processed
+	for seen < total {
+		select {
+		case value := <-completions:
+			seen++
+			if filter != nil && !filter(value) {
 				filteredOut++
 			}
 		case <-timer.C:
